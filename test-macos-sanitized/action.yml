@@ -1,0 +1,59 @@
+name: Basilica Audio sanitized Debug tests (macOS)
+description: >
+  Configures a separate Debug build with AddressSanitizer and
+  UndefinedBehaviorSanitizer for the native architecture, builds only the test
+  target and runs ctest. Debug keeps jassert and juce assertions compiled in,
+  which the Release CI never does. Needs a checked-out repository; run it in its
+  own job (basilica-audio/.github#12, CI-03/04).
+
+inputs:
+  source-dir:
+    description: Directory holding the plug-in's CMakeLists.txt.
+    required: false
+    default: .
+  build-dir:
+    description: Build directory. Kept apart from the Release build.
+    required: false
+    default: build-sanitized
+  test-target:
+    description: CMake target that produces the test executable.
+    required: false
+    default: Tests
+  sanitizers:
+    description: Value for -fsanitize=.
+    required: false
+    default: address,undefined
+  ctest-args:
+    description: Extra ctest arguments, separated by spaces, e.g. "-E AllocationGuard".
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Install Ninja
+      shell: bash
+      run: command -v ninja >/dev/null || brew install ninja
+
+    - name: Configure, build and test with sanitizers
+      shell: bash
+      env:
+        INPUT_SOURCE_DIR: ${{ inputs.source-dir }}
+        INPUT_BUILD_DIR: ${{ inputs.build-dir }}
+        INPUT_TEST_TARGET: ${{ inputs.test-target }}
+        INPUT_SANITIZERS: ${{ inputs.sanitizers }}
+        INPUT_CTEST_ARGS: ${{ inputs.ctest-args }}
+        ASAN_OPTIONS: strict_string_checks=1:detect_stack_use_after_return=1
+        UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+      run: |
+        set -euo pipefail
+        flags="-fsanitize=${INPUT_SANITIZERS} -fno-sanitize-recover=all -fno-omit-frame-pointer"
+        cmake -S "$INPUT_SOURCE_DIR" -B "$INPUT_BUILD_DIR" -G Ninja \
+          -DCMAKE_BUILD_TYPE=Debug \
+          -DCMAKE_C_FLAGS="$flags" \
+          -DCMAKE_CXX_FLAGS="$flags" \
+          -DCMAKE_OBJCXX_FLAGS="$flags" \
+          -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=${INPUT_SANITIZERS}"
+        cmake --build "$INPUT_BUILD_DIR" --target "$INPUT_TEST_TARGET"
+        read -r -a extra <<< "$INPUT_CTEST_ARGS"
+        ctest --test-dir "$INPUT_BUILD_DIR" --output-on-failure --no-tests=error ${extra[@]+"${extra[@]}"}

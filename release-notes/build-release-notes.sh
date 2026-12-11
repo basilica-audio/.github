@@ -8,6 +8,9 @@
 # archive contains, what is signed and what is not, and where the files go.
 #
 # Called only through ./action.yml, which supplies every INPUT_*.
+#
+# The single-quoted backticks below are literal markdown, not expansions.
+# shellcheck disable=SC2016
 
 set -euo pipefail
 

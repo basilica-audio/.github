@@ -1,0 +1,26 @@
+name: Basilica Audio x86_64 slice tests (macOS)
+description: >
+  Runs the x86_64 slice of a Universal Binary Catch2 executable under Rosetta.
+  Call it after the macOS build and the native ctest step (basilica-audio/.github#11).
+
+inputs:
+  tests-binary:
+    description: Path to the Universal Binary test executable, relative to the workspace.
+    required: false
+    default: build/Tests
+  catch2-args:
+    description: Extra arguments for the Catch2 executable, separated by spaces.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Test the x86_64 slice
+      shell: bash
+      env:
+        INPUT_TESTS_BINARY: ${{ inputs.tests-binary }}
+        INPUT_CATCH2_ARGS: ${{ inputs.catch2-args }}
+      run: |
+        read -r -a extra <<< "$INPUT_CATCH2_ARGS"
+        bash "$GITHUB_ACTION_PATH/run-x86_64-slice.sh" "$INPUT_TESTS_BINARY" ${extra[@]+"${extra[@]}"}

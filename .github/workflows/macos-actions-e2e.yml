@@ -1,0 +1,65 @@
+# Runs the shared macOS actions against a real plug-in, because they cannot be
+# exercised without a Universal build, Rosetta and the AU registry.
+name: macOS actions end-to-end
+
+on:
+  pull_request:
+    paths:
+      - validate-macos/**
+      - test-macos-x86_64/**
+      - test-macos-sanitized/**
+      - .github/workflows/macos-actions-e2e.yml
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lancet:
+    name: Against Lancet
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout Lancet
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: basilica-audio/Lancet
+          ref: b60bf2ef872daf285396b386c8e5da8fc08bc88a
+          path: plugin
+          persist-credentials: false
+
+      - name: Build Universal Binary
+        run: |
+          command -v ninja >/dev/null || brew install ninja
+          cmake -S plugin -B plugin/build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+          cmake --build plugin/build
+
+      - name: x86_64 slice tests
+        uses: ./test-macos-x86_64
+        with:
+          tests-binary: plugin/build/Tests
+
+      - name: Plug-in validation
+        timeout-minutes: 20
+        uses: ./validate-macos
+        with:
+          vst3-path: plugin/build/Lancet_artefacts/Release/VST3/Lancet.vst3
+          component-path: plugin/build/Lancet_artefacts/Release/AU/Lancet.component
+          au-subtype: Lnct
+
+      - name: Sanitized Debug tests
+        if: ${{ !cancelled() }}
+        uses: ./test-macos-sanitized
+        with:
+          source-dir: plugin
+          build-dir: plugin/build-sanitized

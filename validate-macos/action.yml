@@ -1,0 +1,44 @@
+name: Basilica Audio plug-in validation (macOS)
+description: >
+  Asserts both architecture slices exist, then runs pluginval (strictness 10) and
+  auval -strict against arm64 and against x86_64-thinned copies of the VST3 and
+  AU (basilica-audio/.github#10). Downloads a checksum-verified pluginval itself.
+  Installs the AU into ~/Library/Audio/Plug-Ins/Components and leaves the
+  x86_64-only copy there. Set timeout-minutes (20 is enough) on the calling step.
+
+inputs:
+  vst3-path:
+    description: Path to the built Universal .vst3 bundle.
+    required: true
+  component-path:
+    description: Path to the built Universal .component bundle.
+    required: true
+  au-subtype:
+    description: The plug-in's four-character PLUGIN_CODE, e.g. Lnct.
+    required: true
+  au-type:
+    description: Audio Unit type.
+    required: false
+    default: aufx
+  au-manufacturer:
+    description: Four-character manufacturer code.
+    required: false
+    default: Yvsv
+  log-dir:
+    description: Directory for the pluginval and auval logs.
+    required: false
+    default: pluginval-logs
+
+runs:
+  using: composite
+  steps:
+    - name: pluginval and auval, arm64 and x86_64
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/validate.sh"
+      env:
+        INPUT_VST3_PATH: ${{ inputs.vst3-path }}
+        INPUT_COMPONENT_PATH: ${{ inputs.component-path }}
+        INPUT_AU_SUBTYPE: ${{ inputs.au-subtype }}
+        INPUT_AU_TYPE: ${{ inputs.au-type }}
+        INPUT_AU_MANUFACTURER: ${{ inputs.au-manufacturer }}
+        INPUT_LOG_DIR: ${{ inputs.log-dir }}
