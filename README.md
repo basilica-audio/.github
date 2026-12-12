@@ -46,7 +46,7 @@ As a separate job after checkout:
 - uses: basilica-audio/.github/test-macos-sanitized@<commit-sha> # v1
 ```
 
-`validate-macos` retries the translated AU pass once if, and only if, the runner's virtual GPU
+`validate-macos` retries an AU pass (native arm64 or translated x86_64) once if, and only if, the runner's virtual GPU
 driver aborts it (`AppleParavirtCommandBuffer.mm`). Nothing else is retried.
 
 ## `release-notes` — the shared release body
