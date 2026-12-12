@@ -16,13 +16,13 @@
 #     and the pass fails if that hosting service shows up.
 #
 # The one tolerated flake: on GitHub-hosted macOS runners the virtual GPU driver
-# can abort the translated AU pass during "Editor Automation":
+# can abort an AU pass (native or translated) during "Editor Automation":
 #   Assertion failed: (...), function -[AppleParavirtCommandBuffer endCurrentChunk],
 #   file AppleParavirtCommandBuffer.mm, line 369.
 # That is the runner's driver, not the plugin. pluginval's --skip-gui-tests
 # (v1.0.4, Source/CommandLine.cpp) would avoid it but also drops all six tests
 # marked requiresGUI, so the pass instead keeps them and is retried exactly once,
-# only when the log names that driver file. Native arm64 passes are never retried.
+# only when the log names that driver file. The native VST3 pass is never retried.
 
 set -euo pipefail
 
@@ -120,10 +120,10 @@ unzip -qo "${WORK_DIR}/pluginval.zip" -d "${WORK_DIR}/pluginval"
 export PLUGINVAL="${WORK_DIR}/pluginval/pluginval.app/Contents/MacOS/pluginval"
 chmod +x "$PLUGINVAL"
 
-# --- Native arm64: full strictness, no retry. ---------------------------------
+# --- Native arm64: full strictness; only the AU pass may retry once. ---
 installed=$(install_component "$AU")
 pass macos-vst3-arm64 "$VST3"
-pass macos-au-arm64 "$installed"
+RETRY_ON_SIGNATURE="$PARAVIRT_ABORT" pass macos-au-arm64 "$installed"
 run_auval macos-auval-arm64
 
 # --- x86_64 under Rosetta, on x86_64-only copies. -----------------------------
